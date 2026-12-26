@@ -1,19 +1,13 @@
 import fetch from 'node-fetch';
-import fs from 'fs';
 import path from 'path';
 import {DateTime} from 'luxon';
+import {appendEntries, readIndex} from './yearfiles.js';
 
 // Define CET timezone
 const CET = 'Europe/Berlin';
 
-// Determine the output directory
-const outputDir = path.resolve('page');
-
-// Ensure the output directory exists
-if (!fs.existsSync(outputDir)) {
-    fs.mkdirSync(outputDir, { recursive: true });
-    console.log(`Created directory: ${outputDir}`);
-}
+// The yearly data files live in the repository and are deployed with the page
+const dataDir = path.resolve('page', 'data');
 
 // Always ask up to the end of the following day. The day-ahead prices appear in the early
 // afternoon; before that the API simply returns what it has, so the run time doesn't matter.
@@ -23,11 +17,15 @@ let endDateCET = nowCET.plus({ days: 1 }).endOf('day');
 // Add 2 minutes to the end timestamp to adjust for "24:00"
 endDateCET = endDateCET.plus({ minutes: 2 });
 
-// Start date is 20 years before today in CET
+// Day-ahead prices for tomorrow are published at about 13:30 CET
+const DAY_AHEAD_PUBLICATION = { hour: 13, minute: 30 };
+const dayAheadPublished = nowCET >= nowCET.set({ ...DAY_AHEAD_PUBLICATION, second: 0, millisecond: 0 });
+const startOfTomorrow = nowCET.plus({ days: 1 }).startOf('day');
+const startOfDayAfterTomorrow = nowCET.plus({ days: 2 }).startOf('day');
+
+// Without any existing data, start 20 years before today in CET
 const startDateCET = nowCET.minus({ years: 20 }).startOf('day');
 
-const TARGET_URL_BASE = "https://spotprices.github.io/spotprices";
-const FILE_NAME_COMMON_PART = "cached-data-";
 const API_URL_COMMON="https://api.awattar.";
 
 const COUNTRIES = [
@@ -37,43 +35,21 @@ const COUNTRIES = [
 
 console.log(`Execution at ${nowCET} CET and ${DateTime.now()} UTC`);
 
-async function fetchExistingData(country) {
-    try {
-        console.log(`Checking existing cached data for ${country.name}...`);
-        const cacheUrl = `${TARGET_URL_BASE}/${FILE_NAME_COMMON_PART}${country.name.toLowerCase()}.json`;
-        const response = await fetch(cacheUrl);
-        if (!response.ok) throw new Error(`No existing cached data found for ${country.name}`);
-        const existingData = await response.json();
-        console.log(`Existing cached data loaded for ${country.name} from ${cacheUrl}`);
-        return existingData;
-    } catch (error) {
-        console.warn(`No existing data available for ${country.name}. Fetching all data.`);
-        return [];
-    }
-}
-
-function getLatestEndTimestamp(data) {
-    if (data.length === 0) return startDateCET.toMillis();
-    const latestEntry = data[data.length - 1];
-    return latestEntry.end_timestamp || startDateCET.toMillis();
-}
-
 async function fetchAndSaveDataForCountry(country) {
-    const existingData = await fetchExistingData(country);
-    const newStartTimestamp = getLatestEndTimestamp(existingData);
+    const countryDir = path.join(dataDir, country.name.toLowerCase());
+    const index = readIndex(countryDir);
+    if (!index) console.warn(`No existing data available for ${country.name}. Fetching all data.`);
+    const newStartTimestamp = index?.end_timestamp ?? startDateCET.toMillis();
 
-    const jsonPath = path.join(outputDir, `${FILE_NAME_COMMON_PART}${country.name.toLowerCase()}.json`)
-
-    if (newStartTimestamp >= endDateCET.toMillis()) {
-        console.error(`No new data to fetch for ${country.name}.`);
-        fs.writeFileSync(jsonPath, JSON.stringify(existingData));
+    // Published prices never change, so there is nothing to ask the API for if the data
+    // already reaches the end of tomorrow, or the end of today while tomorrow isn't published yet.
+    const dataEnd = DateTime.fromMillis(newStartTimestamp, { zone: CET });
+    if (dataEnd >= startOfDayAfterTomorrow) {
+        console.log(`Data for ${country.name} already covers tomorrow. Skipping API fetch.`);
         return;
     }
-
-    // Check if the time range is below 10 minutes
-    if ((endDateCET.toMillis() - newStartTimestamp) < 10 * 60 * 1000) { // 10 minutes in milliseconds
-        console.log(`Time range for ${country.name} is below 10 minutes. Skipping API fetch.`);
-        fs.writeFileSync(jsonPath, JSON.stringify(existingData));
+    if (!dayAheadPublished && dataEnd >= startOfTomorrow) {
+        console.log(`Data for ${country.name} covers today and tomorrow's prices aren't published before ${DAY_AHEAD_PUBLICATION.hour}:${DAY_AHEAD_PUBLICATION.minute} CET. Skipping API fetch.`);
         return;
     }
 
@@ -86,16 +62,18 @@ async function fetchAndSaveDataForCountry(country) {
         if (!response.ok) throw new Error(`Failed to fetch data for ${country.name}: ${response.statusText}`);
         const result = await response.json();
 
-        // Merge existing data with the new data
-        const mergedData = [...existingData, ...result.data].map(({ unit, ...rest }) => rest); // Remove 'unit' if it exists
+        // Only keep what comes after the existing data, so the files stay free of overlaps
+        const newEntries = result.data.filter(entry => entry.start_timestamp >= newStartTimestamp);
+        if (newEntries.length === 0) {
+            console.log(`The API has no new data for ${country.name} yet.`);
+            return;
+        }
 
-        // Save the merged data in a minimalized format
-        fs.writeFileSync(jsonPath, JSON.stringify(mergedData));
-        console.log(`Data successfully updated and saved to ${jsonPath} for ${country.name}!`);
+        const updated = appendEntries(countryDir, newEntries);
+        console.log(`${newEntries.length} entries added for ${country.name}, data now ends at ${DateTime.fromMillis(updated.end_timestamp, { zone: CET }).toISO()}.`);
     } catch (error) {
+        // The existing files stay untouched; the next run tries again
         console.error(`Error fetching data for ${country.name}:`, error.message);
-        // Keep the existing cache so the deployed page doesn't lose its data file
-        if (existingData.length > 0) fs.writeFileSync(jsonPath, JSON.stringify(existingData));
     }
 }
 

@@ -20,9 +20,11 @@ There are no test or lint commands configured. The project has no build step —
 ### Data Pipeline
 
 `prefetch.js` is the core backend script. It runs several times a day via GitHub Actions (scheduled runs often start hours late, hence the redundancy) and always requests data up to the end of the following day:
-1. Fetches hourly market prices from `api.awattar.at` / `api.awattar.de`
-2. Merges new data with existing `page/cached-data-austria.json` and `page/cached-data-germany.json` (deduplicates by timestamp)
-3. Writes updated JSON files, commits, and deploys to GitHub Pages
+1. Reads `page/data/<country>/index.json` to find where the existing data ends
+2. Fetches newer hourly market prices from `api.awattar.at` / `api.awattar.de` — skipped if the data already covers tomorrow, or covers today before 13:30 CET (published prices never change)
+3. Appends them to the year file(s) they fall into via `yearfiles.js`; the workflow commits `page/data/` and deploys to GitHub Pages
+
+`yearfiles.js` reads/writes the yearly data files (`page/data/austria|germany/<year>.json` plus `index.json`). Closed years are never rewritten.
 
 `availableData.js` is a utility to probe the API for the earliest available data point using binary search.
 
@@ -33,7 +35,8 @@ There are no test or lint commands configured. The project has no build step —
 - `pricing.js` — provider fee calculation, electricity tax with date-dependent rates
 - `chart.js` — Chart.js stacked bar chart rendering, zoom/pan, current-hour highlighting
 - `table.js` — paginated data table (50 rows/page)
-- `app.js` — init, fetchData, cached data management, price assembly, event wiring. If the cache ends before the selected end date, `topUpFromApi` loads the missing tail live from the aWATTar API (no request before 13:30 Vienna time if the cache already covers today, since day-ahead prices aren't published earlier; after that throttled to one attempt per 5 minutes while nothing new is available)
+- `marketdata.js` — `getMarketData(country, start, end)`: loads only the year files the range touches; if they end before the selected end date, `topUpFromApi` loads the missing tail live from the aWATTar API (no request before 13:30 Vienna time if the data already covers today, since day-ahead prices aren't published earlier; after that throttled to one attempt per 5 minutes while nothing new is available)
+- `app.js` — init, fetchData, price assembly, event wiring
 
 No bundler — plain `<script>` tags loaded in dependency order. Chart.js and chartjs-plugin-zoom via CDN.
 
@@ -50,11 +53,12 @@ Grid fees vary by Austrian region and year. The gridfees API provides tariff-per
 
 ### CI/CD
 
-`.github/workflows/deploy.yml`: Scheduled several times a day (minute 17, UTC) + manual dispatch. Runs `node prefetch.js`, commits cached data to `backup/`, and deploys `page/` directory to GitHub Pages (one retry if the deploy step fails).
+`.github/workflows/deploy.yml`: Scheduled several times a day (minute 17, UTC) + manual dispatch. Runs `node prefetch.js`, commits `page/data/`, and deploys `page/` directory to GitHub Pages (one retry if the deploy step fails).
 
 ## Key Conventions
 
 - All timestamps are Unix milliseconds; display uses Luxon with `Europe/Berlin` timezone
-- Cached data JSON format: array of `{ start_timestamp, end_timestamp, marketprice }` (marketprice in EUR/MWh)
-- The prefetch script fetches up to 20 years of lookback data, using the cache's latest timestamp to avoid re-fetching
+- Year file format: `{ segments: [{ start, step, prices: [...] }] }` — each segment is a gapless run of equally long intervals (prices in EUR/MWh); a gap or a different interval length starts a new segment. An entry belongs to the UTC year of its start. In memory, entries are `{ start_timestamp, end_timestamp, marketprice }`
+- The decode logic exists twice (`yearfiles.js` for Node, `page/js/marketdata.js` for the browser) because there is no bundler; keep them in sync
+- The prefetch script continues at `end_timestamp` from `index.json`; without existing files it fetches up to 20 years of lookback data
 - No framework or bundler — frontend JS lives in `page/js/`, loaded as plain script tags

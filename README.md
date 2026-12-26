@@ -49,19 +49,25 @@ Für Jahre ohne eigene Novelle wird die jeweils neueste verwendet.
 ## Wie funktioniert es?
 
 - **Frontend:** `page/index.html` mit Vanilla JavaScript in `page/js/`, ohne Framework und ohne Build-Schritt. Chart.js und das Zoom-Plugin kommen per CDN.
-- **Daten:** `prefetch.js` holt die Marktpreise von `api.awattar.at` und `api.awattar.de`, führt sie mit dem bestehenden Cache zusammen und schreibt `page/cached-data-austria.json` und `page/cached-data-germany.json`.
-- **Deployment:** Ein GitHub-Actions-Workflow (`.github/workflows/deploy.yml`) läuft mehrmals täglich, aktualisiert den Cache, legt eine Kopie in `backup/` ab und deployt `page/` auf GitHub Pages.
-- **Aktualität:** Endet der Cache vor dem gewählten Enddatum, lädt die Seite den fehlenden Rest direkt von der aWATTar-API nach. Die Preise für morgen erscheinen damit, sobald aWATTar sie veröffentlicht, unabhängig vom Workflow.
+- **Daten:** Die Marktpreise liegen als eine Datei pro Land und Jahr unter `page/data/<land>/<jahr>.json` im Repository. `prefetch.js` holt neue Preise von `api.awattar.at` und `api.awattar.de` und hängt sie an die Datei des laufenden Jahres an; abgeschlossene Jahre bleiben unverändert. Die Seite lädt nur die Jahre, die im gewählten Zeitraum liegen.
+- **Deployment:** Ein GitHub-Actions-Workflow (`.github/workflows/deploy.yml`) läuft mehrmals täglich, aktualisiert die Daten, committet sie und deployt `page/` auf GitHub Pages.
+- **Aktualität:** Enden die Dateien vor dem gewählten Enddatum, lädt die Seite den fehlenden Rest direkt von der aWATTar-API nach. Die Preise für morgen erscheinen damit, sobald aWATTar sie veröffentlicht (ab etwa 13:30), unabhängig vom Workflow.
+
+### Datenformat
+
+```json
+{ "segments": [ { "start": 1767225600000, "step": 3600000, "prices": [85.09, 80.29, 64.41] } ] }
+```
+
+Ein Segment ist eine lückenlose Folge gleich langer Intervalle: `start` ist der Beginn des ersten Intervalls (Unix-Millisekunden), `step` die Intervalllänge, `prices` die Marktpreise in EUR/MWh. Bei einer Lücke oder einer anderen Intervalllänge beginnt ein neues Segment. Die Jahre sind UTC-Jahre. `index.json` nennt die vorhandenen Jahre sowie Beginn und Ende der Daten.
 
 ## Lokal ausführen
 
 ```bash
-npm install
-node prefetch.js                       # lädt den Cache nach page/
 python3 -m http.server -d page 8000    # oder ein anderer statischer Webserver
 ```
 
-Danach ist die Seite unter http://localhost:8000 erreichbar.
+Danach ist die Seite unter http://localhost:8000 erreichbar. Die Daten liegen im Repository; mit `npm install` und `node prefetch.js` lassen sie sich lokal auf den neuesten Stand bringen.
 
 `availableData.js` ist ein kleines Hilfsskript, das per binärer Suche den frühesten verfügbaren Datenpunkt der API ermittelt.
 
