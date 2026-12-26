@@ -15,16 +15,10 @@ if (!fs.existsSync(outputDir)) {
     console.log(`Created directory: ${outputDir}`);
 }
 
-// Determine the end date based on the current time in CET
+// Always ask up to the end of the following day. The day-ahead prices appear in the early
+// afternoon; before that the API simply returns what it has, so the run time doesn't matter.
 const nowCET = DateTime.now().setZone(CET);
-let endDateCET;
-
-// Use the end of the following day if after 14:00 CET, otherwise use the end of today
-if (nowCET.hour >= 14) {
-    endDateCET = nowCET.plus({ days: 1 }).endOf('day');
-} else {
-    endDateCET = nowCET.endOf('day');
-}
+let endDateCET = nowCET.plus({ days: 1 }).endOf('day');
 
 // Add 2 minutes to the end timestamp to adjust for "24:00"
 endDateCET = endDateCET.plus({ minutes: 2 });
@@ -100,6 +94,8 @@ async function fetchAndSaveDataForCountry(country) {
         console.log(`Data successfully updated and saved to ${jsonPath} for ${country.name}!`);
     } catch (error) {
         console.error(`Error fetching data for ${country.name}:`, error.message);
+        // Keep the existing cache so the deployed page doesn't lose its data file
+        if (existingData.length > 0) fs.writeFileSync(jsonPath, JSON.stringify(existingData));
     }
 }
 

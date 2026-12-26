@@ -2,13 +2,23 @@ name: Update Cached Data
 
 on:
   schedule:
-    - cron: "0 14 * * *" # should run after 14:00 Vienna time to get the latest day ahead prices
+    # Times are UTC. Day-ahead prices are available from about 13:30 Vienna time
+    # (12:30 UTC in winter, 11:30 UTC in summer), so the 12:17 run only helps during summer time.
+    # Several runs because scheduled runs often start hours late; minute 17 avoids the
+    # congested top of the hour. Later runs are a safety net and change nothing if the data is there.
+    - cron: "17 12-15 * * *"
+    - cron: "17 18,22 * * *"
   workflow_dispatch: # Allow manual trigger if needed
 
 permissions:
   contents: write # Allow writing to the repository
   pages: write # Allow GitHub Pages deployment
   id-token: write # Allow OpenID Connect for GitHub Pages deployment
+
+# Never run two updates at once (push and Pages deployment would collide)
+concurrency:
+  group: update-cached-data
+  cancel-in-progress: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -60,5 +70,17 @@ jobs:
         with:
           path: ./page
 
+      # The deployment occasionally fails because the just-uploaded artifact isn't visible yet,
+      # so try once more after a short wait
       - name: Deploy to GitHub Pages
+        id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait Before Retrying Deployment
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+
+      - name: Retry Deploy to GitHub Pages
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
