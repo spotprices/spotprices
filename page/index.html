@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 
 <head>
     <meta charset="UTF-8">
@@ -169,7 +169,7 @@
             border-radius: var(--radius);
             box-shadow: var(--shadow);
             padding: 16px;
-            margin-bottom: 24px;
+            margin-bottom: 20px;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -424,6 +424,27 @@
             color: var(--text-secondary);
         }
 
+        .chart-hint, .table-note {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .chart-hint {
+            margin: -14px 0 24px;
+            text-align: center;
+        }
+
+        .table-note {
+            margin-bottom: 8px;
+        }
+
+        /* Touch devices zoom with two fingers; the mouse hints don't apply */
+        @media (hover: none) {
+            .chart-hint {
+                display: none;
+            }
+        }
+
         /* Note shown in place of the chart, e.g. when the range has no data */
         .chart-message {
             position: absolute;
@@ -535,21 +556,21 @@ SOFTWARE.
 -->
 
     <h1>Energy Price Navigator</h1>
-    <p class="subtitle">Austrian & German electricity spot market prices with grid fees, taxes, and provider costs.</p>
+    <p class="subtitle">Stromspotmarktpreise für Österreich und Deutschland – mit Netzentgelten, Abgaben und Anbieterkosten.</p>
 
     <div class="controls">
         <div class="control-group">
-            <label for="country">Country</label>
+            <label for="country">Land</label>
             <select id="country" onchange="onSettingChanged()">
-                <option value="Austria">Austria</option>
-                <option value="Germany">Germany</option>
+                <option value="Austria">Österreich</option>
+                <option value="Germany">Deutschland</option>
             </select>
         </div>
 
         <div class="control-group">
-            <label for="region">Region</label>
-            <select id="region" onchange="onSettingChanged()" title="Grid fees are available for Austria">
-                <option>None</option>
+            <label for="region">Netzbereich</label>
+            <select id="region" onchange="onSettingChanged()" title="Netzentgelte gibt es nur für Österreich">
+                <option value="None">Keiner</option>
                 <option>Steiermark</option>
                 <option>Niederösterreich</option>
                 <option>Wien</option>
@@ -567,41 +588,51 @@ SOFTWARE.
         </div>
 
         <div class="control-group">
-            <label for="provider">Electricity Provider</label>
-            <select id="provider" onchange="onSettingChanged()" title="Provider costs are available for Austria">
-                <option value="none">None</option>
-                <option value="awattar" selected>aWATTar (1.5 ct, until 03/2026 +3% of market price)</option>
-                <option value="smartenergy">SmartEnergy (1.2 ct)</option>
+            <label for="provider">Stromanbieter</label>
+            <select id="provider" onchange="onSettingChanged()" title="Anbieterkosten gibt es nur für Österreich">
+                <option value="none">Keiner</option>
+                <option value="awattar" selected>aWATTar (1,5 ct, bis 03/2026 +3 % vom Marktpreis)</option>
+                <option value="smartenergy">SmartEnergy (1,2 ct)</option>
             </select>
         </div>
 
         <div class="control-group">
-            <label for="start-date">Start Date</label>
+            <label for="start-date">Von</label>
             <input type="date" id="start-date" onchange="onDateChanged()">
         </div>
 
         <div class="control-group">
-            <label for="end-date">End Date</label>
+            <label for="end-date">Bis</label>
             <input type="date" id="end-date" onchange="onDateChanged()">
         </div>
 
+        <div class="control-group">
+            <label for="resolution">Auflösung</label>
+            <select id="resolution" onchange="onSettingChanged()" title="Automatisch: Stundenwerte bis 8 Tage, Tagesmittel bis 400 Tage, darüber Monatsmittel">
+                <option value="auto" selected>Automatisch</option>
+                <option value="hour">Stundenwerte</option>
+                <option value="day">Tagesmittel</option>
+                <option value="month">Monatsmittel</option>
+            </select>
+        </div>
+
         <div class="range-bar">
-            <div class="range-presets" role="group" aria-label="Quick date range">
-                <button class="chip" data-range="today" onclick="selectRange('today')">Today</button>
-                <button class="chip" data-range="today-tomorrow" onclick="selectRange('today-tomorrow')">Today + tomorrow</button>
-                <button class="chip" data-range="7d" onclick="selectRange('7d')">Last 7 days</button>
-                <button class="chip" data-range="30d" onclick="selectRange('30d')">Last 30 days</button>
+            <div class="range-presets" role="group" aria-label="Schnellauswahl Zeitraum">
+                <button class="chip" data-range="today" onclick="selectRange('today')">Heute</button>
+                <button class="chip" data-range="today-tomorrow" onclick="selectRange('today-tomorrow')">Heute + morgen</button>
+                <button class="chip" data-range="7d" onclick="selectRange('7d')">7 Tage</button>
+                <button class="chip" data-range="30d" onclick="selectRange('30d')">30 Tage</button>
             </div>
-            <div class="range-steps" role="group" aria-label="Move date range">
-                <button class="secondary range-step" onclick="shiftRange(-1)" aria-label="One day back" title="One day back">&#8249;</button>
-                <button class="secondary range-step" onclick="shiftRange(1)" aria-label="One day forward" title="One day forward">&#8250;</button>
+            <div class="range-steps" role="group" aria-label="Zeitraum verschieben">
+                <button class="secondary range-step" onclick="shiftRange(-1)" aria-label="Einen Tag zurück" title="Einen Tag zurück">&#8249;</button>
+                <button class="secondary range-step" onclick="shiftRange(1)" aria-label="Einen Tag vor" title="Einen Tag vor">&#8250;</button>
             </div>
         </div>
     </div>
 
     <div id="summary-card" class="summary-card">
         <div class="summary-now" id="summary-now">
-            <div class="summary-label" id="summary-now-label">Current Price</div>
+            <div class="summary-label" id="summary-now-label">Aktueller Preis</div>
             <div class="current-price-value"><span id="current-price-amount">--</span> <span class="summary-unit">ct/kWh</span></div>
             <div class="summary-rating" id="summary-rating"></div>
             <div class="current-price-breakdown" id="current-price-breakdown"></div>
@@ -613,12 +644,15 @@ SOFTWARE.
         <div class="loading-overlay" id="loading-overlay">
             <div class="spinner"></div>
         </div>
-        <button class="secondary" id="reset-zoom" onclick="resetZoom()" hidden>Reset zoom</button>
+        <button class="secondary" id="reset-zoom" onclick="resetZoom()" hidden>Zoom zurücksetzen</button>
         <div class="chart-message" id="chart-message" hidden></div>
         <canvas id="price-chart"></canvas>
     </div>
 
+    <p class="chart-hint">Ziehen zoomt in einen Bereich · Strg + Mausrad zoomt · Umschalt + Ziehen verschiebt · Doppelklick setzt zurück</p>
+
     <div id="table-section">
+        <p class="table-note" id="table-note"></p>
         <div class="table-wrap">
             <table id="data-table">
                 <thead></thead>
@@ -627,12 +661,13 @@ SOFTWARE.
         </div>
 
         <div id="pagination">
-            <button class="secondary" onclick="prevPage()">Previous</button>
-            <span id="page-info">Page 1</span>
-            <button class="secondary" onclick="nextPage()">Next</button>
+            <button class="secondary" onclick="prevPage()">Zurück</button>
+            <span id="page-info">Seite 1</span>
+            <button class="secondary" onclick="nextPage()">Weiter</button>
         </div>
     </div>
 
+    <script src="js/format.js"></script>
     <script src="js/gridfees.js"></script>
     <script src="js/pricing.js"></script>
     <script src="js/chart.js"></script>

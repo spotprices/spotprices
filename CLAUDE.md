@@ -31,14 +31,15 @@ There are no test or lint commands configured. The project has no build step —
 ### Frontend
 
 `page/index.html` is the single-page application, with JS split into `page/js/`:
+- `format.js` — number and date formatting for the German UI (`formatPrice`, `formatDay`, …)
 - `gridfees.js` — loads grid fee data from the gridfees API, maps dates to amendment years and tariff periods
 - `pricing.js` — provider fee calculation, electricity tax with date-dependent rates
-- `chart.js` — Chart.js stacked bar chart rendering, zoom/pan, current interval in solid colours with a "Now" label (`nowMarkerPlugin`)
-- `table.js` — paginated data table (50 rows/page) with all price components, rendered from `priceRows` (built in `app.js`)
+- `chart.js` — Chart.js stacked bar chart of `displayRows`; hourly x axis shows times and the date at midnight (`hourTickLabel`), current interval in solid colours with a "Jetzt" label (`nowMarkerPlugin`); drag zooms, Ctrl + wheel zooms, Shift + drag pans, double click resets
+- `table.js` — paginated data table (50 rows/page) with all price components, rendered from `displayRows`
 - `marketdata.js` — `getMarketData(country, start, end)`: loads only the year files the range touches; if they end before the selected end date, `topUpFromApi` loads the missing tail live from the aWATTar API (no request before 13:30 Vienna time if the data already covers today, since day-ahead prices aren't published earlier; after that throttled to one attempt per 5 minutes while nothing new is available)
 - `settings.js` — restores/saves country, region, provider and date range (URL parameters first, then `localStorage`), quick range presets and day shifting; holds the date input helpers
 - `summary.js` — summary card: current price with a rating against today's prices, cheapest upcoming 3 h window, average/lowest/highest of the selected range
-- `app.js` — init, fetchData, price assembly (`priceRows`), inline messages instead of alerts
+- `app.js` — init, fetchData, price assembly (`priceRows`, hourly), aggregation into `displayRows` for chart and table (hourly up to 8 days, daily averages up to 400 days, then monthly; overridable with the resolution select), inline messages instead of alerts
 
 No bundler — plain `<script>` tags loaded in dependency order. Chart.js and chartjs-plugin-zoom via CDN.
 
@@ -61,6 +62,7 @@ Grid fees vary by Austrian region and year. The gridfees API provides tariff-per
 
 ## Key Conventions
 
+- The user interface is German (`lang="de"`, numbers and dates via `format.js` in `de-AT`); code, comments and option values (`Austria`, `Germany`, `None`) stay English
 - Controls call `onSettingChanged()` / `onDateChanged()` (not `fetchData()` directly) so the URL and stored settings stay in sync
 - Date inputs are whole local days: parse them with `parseDateInputValue` (`new Date("YYYY-MM-DD")` is UTC midnight and drops the first hour)
 - All timestamps are Unix milliseconds; display uses Luxon with `Europe/Berlin` timezone

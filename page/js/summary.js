@@ -1,21 +1,9 @@
 // Summary card above the chart: the current price with a rating against today's prices,
 // plus average, lowest, highest and the cheapest upcoming window of the selected range.
-// Works on priceRows (see app.js); the compared price is row.total.
+// Works on the hourly priceRows (see app.js); the compared price is row.total.
 
 const CHEAP_WINDOW_HOURS = 3;
 const SUMMARY_HOUR_MS = 60 * 60 * 1000;
-
-function formatSummaryDay(timestamp) {
-    return new Date(timestamp).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: '2-digit' });
-}
-
-function formatSummaryTime(timestamp) {
-    return new Date(timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
-}
-
-function formatSummaryPeriod(start, end) {
-    return `${formatSummaryDay(start)} ${formatSummaryTime(start)}–${formatSummaryTime(end)}`;
-}
 
 // Average of row.total weighted by the length of each interval
 function averagePrice(rows) {
@@ -67,7 +55,7 @@ function rateCurrentPrice(rows, current) {
 function summaryStat(label, value, note) {
     return `<div class="summary-stat">` +
         `<div class="summary-label">${label}</div>` +
-        `<div class="summary-stat-value">${value.toFixed(2)} <span class="summary-unit">ct/kWh</span></div>` +
+        `<div class="summary-stat-value">${formatPrice(value)} <span class="summary-unit">ct/kWh</span></div>` +
         `<div class="summary-note">${note}</div>` +
         `</div>`;
 }
@@ -87,26 +75,26 @@ function updateSummaryCard(rows, marketOnly) {
     const nowSection = document.getElementById('summary-now');
     nowSection.hidden = !current;
     if (current) {
-        document.getElementById('summary-now-label').textContent = marketOnly ? 'Current Market Price' : 'Current Price';
-        document.getElementById('current-price-amount').textContent = current.total.toFixed(2);
+        document.getElementById('summary-now-label').textContent = marketOnly ? 'Aktueller Marktpreis' : 'Aktueller Preis';
+        document.getElementById('current-price-amount').textContent = formatPrice(current.total);
 
         const rating = rateCurrentPrice(valid, current);
         const ratingElement = document.getElementById('summary-rating');
         ratingElement.hidden = !rating;
         if (rating) {
-            const names = { low: 'Cheap hour', mid: 'Mid-range hour', high: 'Expensive hour' };
-            const direction = rating.difference < 0 ? 'below' : 'above';
+            const names = { low: 'Günstige Stunde', mid: 'Mittlere Stunde', high: 'Teure Stunde' };
+            const direction = rating.difference < 0 ? 'unter' : 'über';
             ratingElement.className = `summary-rating ${rating.level}`;
-            ratingElement.textContent = `${names[rating.level]} · ${Math.abs(rating.difference).toFixed(2)} ct ${direction} today's average`;
+            ratingElement.textContent = `${names[rating.level]} · ${formatPrice(Math.abs(rating.difference))} ct ${direction} dem heutigen Durchschnitt`;
         }
 
         document.getElementById('current-price-breakdown').innerHTML = marketOnly
-            ? `<span>Market price only. Grid fees, taxes and provider costs are available for Austria.</span>`
-            : `<span>Market: ${current.market.toFixed(2)}</span>` +
-              `<span>Grid: ${current.grid != null ? current.grid.toFixed(2) : '--'}</span>` +
-              `<span>Tax & fees: ${current.levies.toFixed(2)}</span>` +
-              `<span>Provider: ${current.provider.toFixed(2)}</span>` +
-              `<span>VAT: ${current.vat.toFixed(2)}</span>`;
+            ? `<span>Nur Marktpreis. Netzentgelte, Abgaben und Anbieterkosten gibt es nur für Österreich.</span>`
+            : `<span>Markt: ${formatPrice(current.market)}</span>` +
+              `<span>Netz: ${formatPrice(current.grid)}</span>` +
+              `<span>Abgaben: ${formatPrice(current.levies)}</span>` +
+              `<span>Anbieter: ${formatPrice(current.provider)}</span>` +
+              `<span>USt.: ${formatPrice(current.vat)}</span>`;
     }
 
     // --- Selected range ---
@@ -114,18 +102,20 @@ function updateSummaryCard(rows, marketOnly) {
     const highest = valid.reduce((a, b) => (b.total > a.total ? b : a));
     const rangeStart = valid[0].start_timestamp;
     const rangeEnd = valid[valid.length - 1].end_timestamp - 1;
-    const rangeNote = formatSummaryDay(rangeStart) === formatSummaryDay(rangeEnd)
-        ? formatSummaryDay(rangeStart)
-        : `${formatSummaryDay(rangeStart)} – ${formatSummaryDay(rangeEnd)}`;
+    // Dates need the year as soon as the range touches more than one
+    const withYear = new Date(rangeStart).getFullYear() !== new Date(rangeEnd).getFullYear();
+    const day = withYear ? formatDate : formatDay;
+    const period = row => `${day(row.start_timestamp)} ${formatTime(row.start_timestamp)}–${formatTime(row.end_timestamp)}`;
+    const rangeNote = day(rangeStart) === day(rangeEnd) ? day(rangeStart) : `${day(rangeStart)} – ${day(rangeEnd)}`;
 
     let stats = '';
     const cheapest = findCheapestWindow(valid, CHEAP_WINDOW_HOURS, now);
     if (cheapest) {
-        stats += summaryStat(`Cheapest ${CHEAP_WINDOW_HOURS} h ahead`, cheapest.average, formatSummaryPeriod(cheapest.start, cheapest.end));
+        stats += summaryStat(`Günstigste ${CHEAP_WINDOW_HOURS} h voraus`, cheapest.average, formatPeriod(cheapest.start, cheapest.end));
     }
-    stats += summaryStat('Average', averagePrice(valid), rangeNote);
-    stats += summaryStat('Lowest', lowest.total, formatSummaryPeriod(lowest.start_timestamp, lowest.end_timestamp));
-    stats += summaryStat('Highest', highest.total, formatSummaryPeriod(highest.start_timestamp, highest.end_timestamp));
+    stats += summaryStat('Durchschnitt', averagePrice(valid), rangeNote);
+    stats += summaryStat('Minimum', lowest.total, period(lowest));
+    stats += summaryStat('Maximum', highest.total, period(highest));
     document.getElementById('summary-stats').innerHTML = stats;
 
     card.classList.add('visible');

@@ -1,4 +1,4 @@
-// Remembers country, region, provider and date range, and offers quick date ranges.
+// Remembers country, region, provider, resolution and date range, and offers quick date ranges.
 // The URL always describes the current view (shareable link); localStorage restores the
 // last selection on the next visit when the URL has no parameters.
 
@@ -72,12 +72,13 @@ function readStoredSettings() {
 // Fill the controls from the URL, else from the last visit, else with the defaults
 function restoreSettings() {
     const params = new URLSearchParams(location.search);
-    const fromUrl = ['country', 'region', 'provider', 'range', 'start', 'end'].some(key => params.has(key));
+    const fromUrl = ['country', 'region', 'provider', 'resolution', 'range', 'start', 'end'].some(key => params.has(key));
     const settings = fromUrl ? Object.fromEntries(params) : readStoredSettings();
 
     setSelectValue('country', settings.country);
     setSelectValue('region', settings.region);
     setSelectValue('provider', settings.provider);
+    setSelectValue('resolution', settings.resolution);
 
     if (isDateInputValue(settings.start) && isDateInputValue(settings.end)) {
         document.getElementById('start-date').value = settings.start;
@@ -94,6 +95,7 @@ function saveSettings() {
         country: document.getElementById('country').value,
         region: document.getElementById('region').value,
         provider: document.getElementById('provider').value,
+        resolution: document.getElementById('resolution').value,
     };
 
     // A custom date range is part of the link, but is not restored on the next visit: it would be outdated

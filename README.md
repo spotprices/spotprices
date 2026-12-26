@@ -15,12 +15,12 @@ Nach einer Unterhaltung mit ChatGPT kam das hier raus 🙂
 ## Funktionen
 
 - Stündliche Day-Ahead-Preise für Österreich und Deutschland, frei wählbarer Zeitraum mit Schnellauswahl (heute, heute + morgen, 7 Tage, 30 Tage)
-- Gestapeltes Balkendiagramm mit Zoom und Pan, die aktuelle Stunde ist markiert
+- Gestapeltes Balkendiagramm mit Zoom, die aktuelle Stunde ist markiert; längere Zeiträume werden als Tages- oder Monatsmittel gezeigt
 - Übersicht mit aktuellem Preis samt Einordnung (günstig/mittel/teuer), den günstigsten 3 Stunden voraus sowie Durchschnitt, Minimum und Maximum
 - Land, Region, Anbieter und Zeitraum stehen in der URL (verlinkbar) und werden für den nächsten Besuch gemerkt
 - Netzentgelte für 13 österreichische Netzbereiche (Bundesländer sowie Linz, Graz, Innsbruck, Klagenfurt)
 - Anbieteraufschläge für aWATTar und SmartEnergy
-- Tabelle mit allen Stundenwerten und Preisbestandteilen (50 Zeilen pro Seite)
+- Tabelle mit allen Werten und Preisbestandteilen (50 Zeilen pro Seite)
 - Für Deutschland wird nur der Marktpreis gezeigt; Netzentgelte, Abgaben und Anbieterkosten gibt es nur für Österreich
 
 ## Wie setzt sich der Preis zusammen?

@@ -1,6 +1,9 @@
 let data = [];
 // One object per entry in data with all price components in ct/kWh (see updatePricesWithGridFee)
 let priceRows = [];
+// What chart and table show: priceRows as they are, or averaged per day or month for long ranges
+let displayRows = [];
+let displayResolution = 'hour';
 // Grid fees, taxes and provider costs are only known for Austria; Germany shows the market price only
 let marketOnly = false;
 // Counts fetchData calls so that a slow, outdated request can't overwrite a newer one
@@ -35,6 +38,7 @@ function adjustChartHeight() {
 function showMessage(text) {
     data = [];
     priceRows = [];
+    displayRows = [];
     clearChart();
     document.getElementById('summary-card').classList.remove('visible');
     document.getElementById('table-section').hidden = true;
@@ -60,7 +64,7 @@ async function fetchData() {
 
     if (!isDateInputValue(startDate) || !isDateInputValue(endDate)) {
         hideLoading();
-        showMessage("Please select a start and an end date.");
+        showMessage("Bitte ein Start- und ein Enddatum wählen.");
         return;
     }
 
@@ -72,7 +76,7 @@ async function fetchData() {
 
     if (startTimestamp >= endTimestamp) {
         hideLoading();
-        showMessage("The start date is after the end date.");
+        showMessage("Das Startdatum liegt nach dem Enddatum.");
         return;
     }
 
@@ -84,7 +88,7 @@ async function fetchData() {
     hideLoading();
 
     if (results.length === 0) {
-        showMessage("No data available for the selected date range.");
+        showMessage("Für den gewählten Zeitraum gibt es keine Daten.");
         return;
     }
 
@@ -98,7 +102,7 @@ async function fetchData() {
 
 function updatePricesWithGridFee() {
     const selectElement = document.getElementById('region');
-    const selectedOptionText = selectElement.options[selectElement.selectedIndex].text;
+    const selectedOptionText = selectElement.value;
     const provider = document.getElementById('provider').value;
 
     const marketPrices = data.map(entry => (entry.marketprice * 0.1).toFixed(2));
@@ -132,8 +136,61 @@ function updatePricesWithGridFee() {
         total: totalPrices[index],
     }));
 
+    displayResolution = chooseResolution(priceRows);
+    displayRows = aggregateRows(priceRows, displayResolution);
+
     updateSummaryCard(priceRows, marketOnly);
-    renderChart(data, marketPrices, gridFees, elektrizitatsabgabe, providerFees, totalPrices, tax, marketOnly);
+    renderChart(displayRows, marketOnly, displayResolution);
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_HOURLY_DAYS = 8;   // longer ranges show daily averages
+const MAX_DAILY_DAYS = 400;  // even longer ranges show monthly averages
+
+// 'hour', 'day' or 'month': the selected resolution, or one that keeps the chart readable
+function chooseResolution(rows) {
+    const selected = document.getElementById('resolution').value;
+    if (selected !== 'auto') return selected;
+    const days = (rows[rows.length - 1].end_timestamp - rows[0].start_timestamp) / DAY_MS;
+    return days <= MAX_HOURLY_DAYS ? 'hour' : days <= MAX_DAILY_DAYS ? 'day' : 'month';
+}
+
+// Average the rows per local day or month, each component weighted by the length of its interval
+function aggregateRows(rows, resolution) {
+    if (resolution === 'hour') return rows;
+
+    const groups = new Map();
+    for (const row of rows) {
+        const date = new Date(row.start_timestamp);
+        const key = resolution === 'day'
+            ? `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+            : `${date.getFullYear()}-${date.getMonth()}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(row);
+    }
+
+    return [...groups.values()].map(group => {
+        const average = field => {
+            let sum = 0, duration = 0;
+            for (const row of group) {
+                if (row[field] == null || isNaN(row[field])) continue;
+                const length = row.end_timestamp - row.start_timestamp;
+                sum += row[field] * length;
+                duration += length;
+            }
+            return duration > 0 ? sum / duration : null;
+        };
+        return {
+            start_timestamp: group[0].start_timestamp,
+            end_timestamp: group[group.length - 1].end_timestamp,
+            market: average('market'),
+            grid: average('grid'),
+            levies: average('levies'),
+            provider: average('provider'),
+            vat: average('vat'),
+            total: average('total'),
+        };
+    });
 }
 
 function applyFadeIn() {
