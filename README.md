@@ -4,7 +4,7 @@ Historische und aktuelle Stromspotmarktpreise für Österreich und Deutschland d
 
 **Online:** https://spotprices.github.io/spotprices/
 
-<img width="1636" alt="Screenshot des Energy Price Navigator" src="https://github-production-user-asset-6210df.s3.amazonaws.com/5129074/390427462-5ac3ec83-1903-4fad-b427-ae1084fd8593.png">
+<img width="1440" alt="Screenshot des Energy Price Navigator" src="docs/screenshot.png">
 
 ## Was ist das?
 
@@ -17,7 +17,7 @@ Nach einer Unterhaltung mit ChatGPT kam das hier raus 🙂
 - Stündliche Day-Ahead-Preise für Österreich und Deutschland, frei wählbarer Zeitraum mit Schnellauswahl (heute, heute + morgen, 7 Tage, 30 Tage)
 - Gestapeltes Balkendiagramm mit Zoom, die aktuelle Stunde ist markiert; längere Zeiträume werden als Tages- oder Monatsmittel gezeigt
 - Übersicht mit aktuellem Preis samt Einordnung (günstig/mittel/teuer), den günstigsten 3 Stunden voraus sowie Durchschnitt, Minimum und Maximum
-- Land, Region, Anbieter und Zeitraum stehen in der URL (verlinkbar) und werden für den nächsten Besuch gemerkt
+- Land, Netzbereich, Anbieter, Auflösung und Zeitraum stehen in der URL (verlinkbar) und werden für den nächsten Besuch gemerkt
 - Netzentgelte für 13 österreichische Netzbereiche (Bundesländer sowie Linz, Graz, Innsbruck, Klagenfurt)
 - Anbieteraufschläge für aWATTar und SmartEnergy
 - Tabelle mit allen Werten und Preisbestandteilen (50 Zeilen pro Seite)

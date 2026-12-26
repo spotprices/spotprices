@@ -10,7 +10,7 @@ Energy Price Navigator — fetches, caches, and visualizes Austrian and German e
 
 ```bash
 npm install          # Install dependencies (node-fetch, luxon)
-node prefetch.js     # Fetch latest price data and update cached JSON files
+node prefetch.js     # Fetch latest price data and append it to the year files in page/data/
 ```
 
 There are no test or lint commands configured. The project has no build step — the frontend is vanilla JS served directly.
@@ -37,7 +37,7 @@ There are no test or lint commands configured. The project has no build step —
 - `chart.js` — Chart.js stacked bar chart of `displayRows`; hourly x axis shows times and the date at midnight (`hourTickLabel`), current interval in solid colours with a "Jetzt" label (`nowMarkerPlugin`); drag zooms, Ctrl + wheel zooms, Shift + drag pans, double click resets
 - `table.js` — paginated data table (50 rows/page) with all price components, rendered from `displayRows`
 - `marketdata.js` — `getMarketData(country, start, end)`: loads only the year files the range touches; if they end before the selected end date, `topUpFromApi` loads the missing tail live from the aWATTar API (no request before 13:30 Vienna time if the data already covers today, since day-ahead prices aren't published earlier; after that throttled to one attempt per 5 minutes while nothing new is available)
-- `settings.js` — restores/saves country, region, provider and date range (URL parameters first, then `localStorage`), quick range presets and day shifting; holds the date input helpers
+- `settings.js` — restores/saves country, region, provider, resolution and date range (URL parameters first, then `localStorage`), quick range presets and day shifting; holds the date input helpers
 - `summary.js` — summary card: current price with a rating against today's prices, cheapest upcoming 3 h window, average/lowest/highest of the selected range
 - `app.js` — init, fetchData, price assembly (`priceRows`, hourly), aggregation into `displayRows` for chart and table (hourly up to 8 days, daily averages up to 400 days, then monthly; overridable with the resolution select), inline messages instead of alerts
 
@@ -49,8 +49,8 @@ Each hourly price is composed of:
 - **Market price**: from API (EUR/MWh, converted to ct/kWh by ÷10)
 - **Grid fees**: fetched from `https://spotprices.github.io/gridfees/v1/all.json` (Netzebene 7 nicht gemessen), variable cost only: `arbeitspreis + netzverlustentgelt`
 - **Provider fees**: aWATTar (1.5 ct/kWh + 3% markup until 2026-03-31; flat 1.5 ct/kWh from 2026-04-01) or SmartEnergy (1.2 ct/kWh flat)
-- **Electricity tax**: 1.5 ct/kWh standard, with special reduced rates for 2022–2024 and from 2026-01-01 (0.1 ct/kWh)
-- **VAT**: calculated as total ÷ 6
+- **Taxes and levies** ("Abgaben"): Elektrizitätsabgabe 1.5 ct/kWh standard, reduced to 0.1 ct/kWh from 2022-04-01 to 2024-12-31 and from 2026-01-01, plus Ökostromförderbeitrag 0.796 ct/kWh (0.737 + 0.059, the same for all years)
+- **VAT**: 20 % on the sum of the above (shown as total ÷ 6)
 
 Grid fees, taxes and provider fees are only modelled for Austria. For Germany the page shows the market price only (`marketOnly` in `app.js`): region and provider selects are disabled, and chart and table have just the market column.
 
@@ -65,7 +65,7 @@ Grid fees vary by Austrian region and year. The gridfees API provides tariff-per
 - The user interface is German (`lang="de"`, numbers and dates via `format.js` in `de-AT`); code, comments and option values (`Austria`, `Germany`, `None`) stay English
 - Controls call `onSettingChanged()` / `onDateChanged()` (not `fetchData()` directly) so the URL and stored settings stay in sync
 - Date inputs are whole local days: parse them with `parseDateInputValue` (`new Date("YYYY-MM-DD")` is UTC midnight and drops the first hour)
-- All timestamps are Unix milliseconds; display uses Luxon with `Europe/Berlin` timezone
+- All timestamps are Unix milliseconds. The page displays them in the browser's local time; `prefetch.js` uses Luxon with `Europe/Berlin`, and the 13:30 publication check in `marketdata.js` uses `Europe/Vienna` explicitly
 - Year file format: `{ segments: [{ start, step, prices: [...] }] }` — each segment is a gapless run of equally long intervals (prices in EUR/MWh); a gap or a different interval length starts a new segment. An entry belongs to the UTC year of its start. In memory, entries are `{ start_timestamp, end_timestamp, marketprice }`
 - The decode logic exists twice (`yearfiles.js` for Node, `page/js/marketdata.js` for the browser) because there is no bundler; keep them in sync
 - The prefetch script continues at `end_timestamp` from `index.json`; without existing files it fetches up to 20 years of lookback data
