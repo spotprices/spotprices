@@ -9,7 +9,7 @@ const chartColors = {
     electricity:  { bg: 'rgba(234,179,8,0.5)',     border: 'rgba(234,179,8,1)' },
 };
 
-function renderChart(data, marketPrices, gridFees, elektrizitatsabgabe, providerFees, totalPrices, tax) {
+function renderChart(data, marketPrices, gridFees, elektrizitatsabgabe, providerFees, totalPrices, tax, marketOnly) {
     const labels = data.map(entry =>
         new Date(entry.start_timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
     );
@@ -48,6 +48,7 @@ function renderChart(data, marketPrices, gridFees, elektrizitatsabgabe, provider
         type: 'bar',
         data: {
             labels: labels,
+            // marketOnly: the other components are unknown, so show just the market price
             datasets: [
                 {
                     label: 'Elektrizitätsabgabe (ct/kWh)',
@@ -84,7 +85,7 @@ function renderChart(data, marketPrices, gridFees, elektrizitatsabgabe, provider
                     borderColor: chartColors.tax.border,
                     borderWidth: 1
                 }
-            ]
+            ].filter(dataset => !marketOnly || dataset.label.startsWith('Market Price'))
         },
         options: {
             responsive: true,
@@ -115,7 +116,7 @@ function renderChart(data, marketPrices, gridFees, elektrizitatsabgabe, provider
                         afterBody: function (tooltipItems) {
                             const index = tooltipItems[0].dataIndex;
                             const total = totalPrices[index];
-                            if (isNaN(total)) return '';
+                            if (marketOnly || isNaN(total)) return '';
                             return `\n  Total (incl. VAT): ${total.toFixed(2)} ct/kWh`;
                         }
                     }

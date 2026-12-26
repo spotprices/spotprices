@@ -34,7 +34,7 @@ There are no test or lint commands configured. The project has no build step —
 - `gridfees.js` — loads grid fee data from the gridfees API, maps dates to amendment years and tariff periods
 - `pricing.js` — provider fee calculation, electricity tax with date-dependent rates
 - `chart.js` — Chart.js stacked bar chart rendering, zoom/pan, current-hour highlighting
-- `table.js` — paginated data table (50 rows/page)
+- `table.js` — paginated data table (50 rows/page) with all price components, rendered from `priceRows` (built in `app.js`)
 - `marketdata.js` — `getMarketData(country, start, end)`: loads only the year files the range touches; if they end before the selected end date, `topUpFromApi` loads the missing tail live from the aWATTar API (no request before 13:30 Vienna time if the data already covers today, since day-ahead prices aren't published earlier; after that throttled to one attempt per 5 minutes while nothing new is available)
 - `app.js` — init, fetchData, price assembly, event wiring
 
@@ -49,6 +49,8 @@ Each hourly price is composed of:
 - **Electricity tax**: 1.5 ct/kWh standard, with special reduced rates for 2022–2024 and from 2026-01-01 (0.1 ct/kWh)
 - **VAT**: calculated as total ÷ 6
 
+Grid fees, taxes and provider fees are only modelled for Austria. For Germany the page shows the market price only (`marketOnly` in `app.js`): region and provider selects are disabled, and chart and table have just the market column.
+
 Grid fees vary by Austrian region and year. The gridfees API provides tariff-period-aware rates (SHT/SNT/WHT/WNT = summer/winter × high/low tariff) and covers amendments from 2015–2027. From 2026 the format is `{ AP, SNAP }` (SNAP = Apr–Sep 10:00–16:00); from 2027 (SNE-T-V) there is also `WiNAP` (Oct–Mar nights 23:00–05:00, from `winap_valid_from`), and entries can carry `valid_from`/`valid_to` — regions that leave `netzebene_7_nicht_gemessen` mid-year continue under `netzebene_7_gemessen_bis_10kw`. The `spotprices/gridfees` repo is the upstream source.
 
 ### CI/CD
@@ -57,6 +59,7 @@ Grid fees vary by Austrian region and year. The gridfees API provides tariff-per
 
 ## Key Conventions
 
+- Date inputs are whole local days: parse them with `parseDateInputValue` (`new Date("YYYY-MM-DD")` is UTC midnight and drops the first hour)
 - All timestamps are Unix milliseconds; display uses Luxon with `Europe/Berlin` timezone
 - Year file format: `{ segments: [{ start, step, prices: [...] }] }` — each segment is a gapless run of equally long intervals (prices in EUR/MWh); a gap or a different interval length starts a new segment. An entry belongs to the UTC year of its start. In memory, entries are `{ start_timestamp, end_timestamp, marketprice }`
 - The decode logic exists twice (`yearfiles.js` for Node, `page/js/marketdata.js` for the browser) because there is no bundler; keep them in sync

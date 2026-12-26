@@ -19,7 +19,8 @@ Nach einer Unterhaltung mit ChatGPT kam das hier raus 🙂
 - Karte mit dem aktuellen Preis und seiner Zusammensetzung
 - Netzentgelte für 13 österreichische Netzbereiche (Bundesländer sowie Linz, Graz, Innsbruck, Klagenfurt)
 - Anbieteraufschläge für aWATTar und SmartEnergy
-- Tabelle mit allen Stundenwerten (50 Zeilen pro Seite)
+- Tabelle mit allen Stundenwerten und Preisbestandteilen (50 Zeilen pro Seite)
+- Für Deutschland wird nur der Marktpreis gezeigt; Netzentgelte, Abgaben und Anbieterkosten gibt es nur für Österreich
 
 ## Wie setzt sich der Preis zusammen?
 

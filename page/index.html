@@ -114,6 +114,11 @@
             padding-right: 30px;
         }
 
+        select:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
         select:hover, input[type="date"]:hover {
             border-color: var(--border-hover);
         }
@@ -209,6 +214,20 @@
             color: var(--text-secondary);
             position: sticky;
             top: 0;
+        }
+
+        th.num, td.num {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        td.total {
+            font-weight: 600;
+        }
+
+        /* Lets the table scroll sideways on narrow screens instead of widening the page */
+        .table-wrap {
+            overflow-x: auto;
         }
 
         tbody tr:hover {
@@ -441,7 +460,7 @@ SOFTWARE.
 
         <div class="control-group">
             <label for="region">Region</label>
-            <select id="region" onchange="fetchData()">
+            <select id="region" onchange="fetchData()" title="Grid fees are available for Austria">
                 <option>None</option>
                 <option>Steiermark</option>
                 <option>Niederösterreich</option>
@@ -461,7 +480,7 @@ SOFTWARE.
 
         <div class="control-group">
             <label for="provider">Electricity Provider</label>
-            <select id="provider" onchange="fetchData()">
+            <select id="provider" onchange="fetchData()" title="Provider costs are available for Austria">
                 <option value="none">None</option>
                 <option value="awattar" selected>aWATTar (1.5 ct, until 03/2026 +3% of market price)</option>
                 <option value="smartenergy">SmartEnergy (1.2 ct)</option>
@@ -499,17 +518,12 @@ SOFTWARE.
         <canvas id="price-chart"></canvas>
     </div>
 
-    <table id="data-table">
-        <thead>
-            <tr>
-                <th>Start Time</th>
-                <th>End Time</th>
-                <th>Market Price (ct/kWh)</th>
-            </tr>
-        </thead>
-        <tbody>
-        </tbody>
-    </table>
+    <div class="table-wrap">
+        <table id="data-table">
+            <thead></thead>
+            <tbody></tbody>
+        </table>
+    </div>
 
     <div id="pagination">
         <button class="secondary" onclick="prevPage()">Previous</button>
