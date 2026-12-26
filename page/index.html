@@ -129,12 +129,6 @@
             box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
         }
 
-        .button-group {
-            display: flex;
-            gap: 8px;
-            align-items: end;
-        }
-
         button {
             background: var(--accent);
             color: #fff;
@@ -292,7 +286,54 @@
             text-decoration: underline;
         }
 
-        .current-price-card {
+        /* Quick date ranges below the controls */
+        .range-bar {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .range-presets {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .range-steps {
+            display: flex;
+            gap: 8px;
+        }
+
+        button.chip {
+            background: transparent;
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 0.85rem;
+        }
+
+        button.chip:hover {
+            background: var(--bg);
+            border-color: var(--border-hover);
+        }
+
+        button.chip.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        button.range-step {
+            padding: 4px 12px;
+            font-size: 1.1rem;
+            line-height: 1.2;
+        }
+
+        /* Summary above the chart: current price on the left, key figures of the range on the right */
+        .summary-card {
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: var(--radius);
@@ -300,19 +341,20 @@
             padding: 20px 24px;
             margin-bottom: 24px;
             display: none;
-            align-items: baseline;
-            gap: 16px;
+            gap: 24px 40px;
             flex-wrap: wrap;
-            opacity: 0;
-            transition: opacity 0.4s ease;
+            align-items: flex-start;
         }
 
-        .current-price-card.visible {
+        .summary-card.visible {
             display: flex;
-            opacity: 1;
         }
 
-        .current-price-label {
+        .summary-now {
+            flex: 1 1 300px;
+        }
+
+        .summary-label {
             font-size: 0.8rem;
             font-weight: 600;
             text-transform: uppercase;
@@ -324,24 +366,88 @@
             font-size: 2.2rem;
             font-weight: 700;
             color: var(--accent);
-            line-height: 1;
+            line-height: 1.2;
         }
 
-        .current-price-unit {
-            font-size: 0.95rem;
+        .summary-unit {
+            font-size: 0.85rem;
             color: var(--text-secondary);
             font-weight: 400;
         }
 
+        .summary-rating {
+            font-size: 0.9rem;
+            font-weight: 500;
+            margin-top: 2px;
+        }
+
+        .summary-rating::before {
+            content: "";
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            margin-right: 7px;
+            background: var(--rating-color);
+        }
+
+        .summary-rating.low { --rating-color: #16a34a; }
+        .summary-rating.mid { --rating-color: #d97706; }
+        .summary-rating.high { --rating-color: #dc2626; }
+
         .current-price-breakdown {
             font-size: 0.85rem;
             color: var(--text-secondary);
-            margin-left: auto;
+            margin-top: 6px;
         }
 
         .current-price-breakdown span {
+            display: inline-block; /* lets the line wrap between the items */
             margin-right: 12px;
-            white-space: nowrap;
+        }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px 32px;
+            flex: 2 1 420px;
+        }
+
+        .summary-stat-value {
+            font-size: 1.3rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .summary-note {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        /* Note shown in place of the chart, e.g. when the range has no data */
+        .chart-message {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+            color: var(--text-secondary);
+        }
+
+        .chart-message[hidden], #reset-zoom[hidden] {
+            display: none;
+        }
+
+        #reset-zoom {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 5;
+            padding: 4px 12px;
+            font-size: 0.8rem;
+            background: var(--surface);
         }
 
         .loading-overlay {
@@ -398,24 +504,6 @@
                 grid-template-columns: 1fr;
                 padding: 16px;
             }
-
-            .button-group {
-                flex-direction: column;
-            }
-
-            .button-group button {
-                width: 100%;
-            }
-
-            .current-price-card {
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 8px;
-            }
-
-            .current-price-breakdown {
-                margin-left: 0;
-            }
         }
     </style>
 </head>
@@ -452,7 +540,7 @@ SOFTWARE.
     <div class="controls">
         <div class="control-group">
             <label for="country">Country</label>
-            <select id="country" onchange="fetchData()">
+            <select id="country" onchange="onSettingChanged()">
                 <option value="Austria">Austria</option>
                 <option value="Germany">Germany</option>
             </select>
@@ -460,7 +548,7 @@ SOFTWARE.
 
         <div class="control-group">
             <label for="region">Region</label>
-            <select id="region" onchange="fetchData()" title="Grid fees are available for Austria">
+            <select id="region" onchange="onSettingChanged()" title="Grid fees are available for Austria">
                 <option>None</option>
                 <option>Steiermark</option>
                 <option>Niederösterreich</option>
@@ -480,7 +568,7 @@ SOFTWARE.
 
         <div class="control-group">
             <label for="provider">Electricity Provider</label>
-            <select id="provider" onchange="fetchData()" title="Provider costs are available for Austria">
+            <select id="provider" onchange="onSettingChanged()" title="Provider costs are available for Austria">
                 <option value="none">None</option>
                 <option value="awattar" selected>aWATTar (1.5 ct, until 03/2026 +3% of market price)</option>
                 <option value="smartenergy">SmartEnergy (1.2 ct)</option>
@@ -489,46 +577,60 @@ SOFTWARE.
 
         <div class="control-group">
             <label for="start-date">Start Date</label>
-            <input type="date" id="start-date" onchange="fetchData()">
+            <input type="date" id="start-date" onchange="onDateChanged()">
         </div>
 
         <div class="control-group">
             <label for="end-date">End Date</label>
-            <input type="date" id="end-date" onchange="fetchData()">
+            <input type="date" id="end-date" onchange="onDateChanged()">
         </div>
 
-        <div class="control-group button-group">
-            <button onclick="fetchData()">Fetch Data</button>
-            <button class="secondary" onclick="resetZoom()">Reset Zoom</button>
+        <div class="range-bar">
+            <div class="range-presets" role="group" aria-label="Quick date range">
+                <button class="chip" data-range="today" onclick="selectRange('today')">Today</button>
+                <button class="chip" data-range="today-tomorrow" onclick="selectRange('today-tomorrow')">Today + tomorrow</button>
+                <button class="chip" data-range="7d" onclick="selectRange('7d')">Last 7 days</button>
+                <button class="chip" data-range="30d" onclick="selectRange('30d')">Last 30 days</button>
+            </div>
+            <div class="range-steps" role="group" aria-label="Move date range">
+                <button class="secondary range-step" onclick="shiftRange(-1)" aria-label="One day back" title="One day back">&#8249;</button>
+                <button class="secondary range-step" onclick="shiftRange(1)" aria-label="One day forward" title="One day forward">&#8250;</button>
+            </div>
         </div>
     </div>
 
-    <div id="current-price-card" class="current-price-card">
-        <div>
-            <div class="current-price-label">Current Price</div>
-            <div class="current-price-value"><span id="current-price-amount">--</span> <span class="current-price-unit">ct/kWh</span></div>
+    <div id="summary-card" class="summary-card">
+        <div class="summary-now" id="summary-now">
+            <div class="summary-label" id="summary-now-label">Current Price</div>
+            <div class="current-price-value"><span id="current-price-amount">--</span> <span class="summary-unit">ct/kWh</span></div>
+            <div class="summary-rating" id="summary-rating"></div>
+            <div class="current-price-breakdown" id="current-price-breakdown"></div>
         </div>
-        <div class="current-price-breakdown" id="current-price-breakdown"></div>
+        <div class="summary-stats" id="summary-stats"></div>
     </div>
 
     <div id="chart-container">
         <div class="loading-overlay" id="loading-overlay">
             <div class="spinner"></div>
         </div>
+        <button class="secondary" id="reset-zoom" onclick="resetZoom()" hidden>Reset zoom</button>
+        <div class="chart-message" id="chart-message" hidden></div>
         <canvas id="price-chart"></canvas>
     </div>
 
-    <div class="table-wrap">
-        <table id="data-table">
-            <thead></thead>
-            <tbody></tbody>
-        </table>
-    </div>
+    <div id="table-section">
+        <div class="table-wrap">
+            <table id="data-table">
+                <thead></thead>
+                <tbody></tbody>
+            </table>
+        </div>
 
-    <div id="pagination">
-        <button class="secondary" onclick="prevPage()">Previous</button>
-        <span id="page-info">Page: 1</span>
-        <button class="secondary" onclick="nextPage()">Next</button>
+        <div id="pagination">
+            <button class="secondary" onclick="prevPage()">Previous</button>
+            <span id="page-info">Page 1</span>
+            <button class="secondary" onclick="nextPage()">Next</button>
+        </div>
     </div>
 
     <script src="js/gridfees.js"></script>
@@ -536,6 +638,8 @@ SOFTWARE.
     <script src="js/chart.js"></script>
     <script src="js/table.js"></script>
     <script src="js/marketdata.js"></script>
+    <script src="js/settings.js"></script>
+    <script src="js/summary.js"></script>
     <script src="js/app.js"></script>
 
     <footer>

@@ -33,10 +33,12 @@ There are no test or lint commands configured. The project has no build step —
 `page/index.html` is the single-page application, with JS split into `page/js/`:
 - `gridfees.js` — loads grid fee data from the gridfees API, maps dates to amendment years and tariff periods
 - `pricing.js` — provider fee calculation, electricity tax with date-dependent rates
-- `chart.js` — Chart.js stacked bar chart rendering, zoom/pan, current-hour highlighting
+- `chart.js` — Chart.js stacked bar chart rendering, zoom/pan, current interval in solid colours with a "Now" label (`nowMarkerPlugin`)
 - `table.js` — paginated data table (50 rows/page) with all price components, rendered from `priceRows` (built in `app.js`)
 - `marketdata.js` — `getMarketData(country, start, end)`: loads only the year files the range touches; if they end before the selected end date, `topUpFromApi` loads the missing tail live from the aWATTar API (no request before 13:30 Vienna time if the data already covers today, since day-ahead prices aren't published earlier; after that throttled to one attempt per 5 minutes while nothing new is available)
-- `app.js` — init, fetchData, price assembly, event wiring
+- `settings.js` — restores/saves country, region, provider and date range (URL parameters first, then `localStorage`), quick range presets and day shifting; holds the date input helpers
+- `summary.js` — summary card: current price with a rating against today's prices, cheapest upcoming 3 h window, average/lowest/highest of the selected range
+- `app.js` — init, fetchData, price assembly (`priceRows`), inline messages instead of alerts
 
 No bundler — plain `<script>` tags loaded in dependency order. Chart.js and chartjs-plugin-zoom via CDN.
 
@@ -59,6 +61,7 @@ Grid fees vary by Austrian region and year. The gridfees API provides tariff-per
 
 ## Key Conventions
 
+- Controls call `onSettingChanged()` / `onDateChanged()` (not `fetchData()` directly) so the URL and stored settings stay in sync
 - Date inputs are whole local days: parse them with `parseDateInputValue` (`new Date("YYYY-MM-DD")` is UTC midnight and drops the first hour)
 - All timestamps are Unix milliseconds; display uses Luxon with `Europe/Berlin` timezone
 - Year file format: `{ segments: [{ start, step, prices: [...] }] }` — each segment is a gapless run of equally long intervals (prices in EUR/MWh); a gap or a different interval length starts a new segment. An entry belongs to the UTC year of its start. In memory, entries are `{ start_timestamp, end_timestamp, marketprice }`

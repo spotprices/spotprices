@@ -3,19 +3,8 @@ let data = [];
 let priceRows = [];
 // Grid fees, taxes and provider costs are only known for Austria; Germany shows the market price only
 let marketOnly = false;
-
-// "YYYY-MM-DD" for a date input, in the browser's local time
-function toDateInputValue(date) {
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${date.getFullYear()}-${month}-${day}`;
-}
-
-// Local midnight of a "YYYY-MM-DD" date input value (new Date("YYYY-MM-DD") would be UTC midnight)
-function parseDateInputValue(value) {
-    const [year, month, day] = value.split('-').map(Number);
-    return new Date(year, month - 1, day);
-}
+// Counts fetchData calls so that a slow, outdated request can't overwrite a newer one
+let fetchCounter = 0;
 
 function showLoading() {
     document.getElementById('loading-overlay').classList.add('active');
@@ -26,12 +15,8 @@ function hideLoading() {
 }
 
 window.onload = async () => {
-    const today = new Date();
-    const tomorrow = new Date();
-    tomorrow.setDate(today.getDate() + 1);
-
-    document.getElementById('start-date').value = toDateInputValue(today);
-    document.getElementById('end-date').value = toDateInputValue(tomorrow);
+    restoreSettings();
+    saveSettings();
     adjustChartHeight();
     showLoading();
     await loadGridFees();
@@ -46,12 +31,38 @@ function adjustChartHeight() {
     document.getElementById('chart-container').style.height = `${Math.max(300, availableHeight)}px`;
 }
 
+// Show a note in place of the chart and hide everything that needs data
+function showMessage(text) {
+    data = [];
+    priceRows = [];
+    clearChart();
+    document.getElementById('summary-card').classList.remove('visible');
+    document.getElementById('table-section').hidden = true;
+    const message = document.getElementById('chart-message');
+    message.textContent = text;
+    message.hidden = false;
+}
+
+function hideMessage() {
+    document.getElementById('chart-message').hidden = true;
+    document.getElementById('table-section').hidden = false;
+}
+
 async function fetchData() {
     const startDate = document.getElementById('start-date').value;
     const endDate = document.getElementById('end-date').value;
     const country = document.getElementById('country').value;
+    const requestId = ++fetchCounter;
 
-    if (!startDate || !endDate) return;
+    marketOnly = country !== "Austria";
+    document.getElementById('region').disabled = marketOnly;
+    document.getElementById('provider').disabled = marketOnly;
+
+    if (!isDateInputValue(startDate) || !isDateInputValue(endDate)) {
+        hideLoading();
+        showMessage("Please select a start and an end date.");
+        return;
+    }
 
     // Whole local days: from 00:00 of the start date to 24:00 of the end date
     const startTimestamp = parseDateInputValue(startDate).getTime();
@@ -59,21 +70,25 @@ async function fetchData() {
     endOfRange.setDate(endOfRange.getDate() + 1);
     const endTimestamp = endOfRange.getTime();
 
-    marketOnly = country !== "Austria";
-    document.getElementById('region').disabled = marketOnly;
-    document.getElementById('provider').disabled = marketOnly;
+    if (startTimestamp >= endTimestamp) {
+        hideLoading();
+        showMessage("The start date is after the end date.");
+        return;
+    }
 
     showLoading();
 
     const results = await getMarketData(country, startTimestamp, endTimestamp);
+    if (requestId !== fetchCounter) return; // a newer request is on its way
 
     hideLoading();
 
     if (results.length === 0) {
-        alert("No data available for the selected date range.");
+        showMessage("No data available for the selected date range.");
         return;
     }
 
+    hideMessage();
     data = results;
     currentPage = 1;
     updatePricesWithGridFee();
@@ -117,45 +132,8 @@ function updatePricesWithGridFee() {
         total: totalPrices[index],
     }));
 
-    updateCurrentPriceCard(data, marketPrices, gridFees, elektrizitatsabgabe, providerFees, totalPrices);
+    updateSummaryCard(priceRows, marketOnly);
     renderChart(data, marketPrices, gridFees, elektrizitatsabgabe, providerFees, totalPrices, tax, marketOnly);
-}
-
-function updateCurrentPriceCard(data, marketPrices, gridFees, elektrizitatsabgabe, providerFees, totalPrices) {
-    const card = document.getElementById('current-price-card');
-    const now = new Date();
-    const currentHour = now.getHours();
-    const currentDay = now.getDate();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
-
-    const index = data.findIndex(entry => {
-        const d = new Date(entry.start_timestamp);
-        return d.getHours() === currentHour && d.getDate() === currentDay &&
-               d.getMonth() === currentMonth && d.getFullYear() === currentYear;
-    });
-
-    if (index === -1 || isNaN(totalPrices[index])) {
-        card.classList.remove('visible');
-        return;
-    }
-
-    const total = totalPrices[index].toFixed(2);
-    const market = parseFloat(marketPrices[index]).toFixed(2);
-    const grid = gridFees[index] != null ? gridFees[index].toFixed(2) : '--';
-    const elekAbg = parseFloat(elektrizitatsabgabe[index]).toFixed(2);
-    const prov = parseFloat(providerFees[index]).toFixed(2);
-
-    document.getElementById('current-price-amount').textContent = total;
-    card.querySelector('.current-price-label').textContent = marketOnly ? 'Current Market Price' : 'Current Price';
-    document.getElementById('current-price-breakdown').innerHTML = marketOnly
-        ? `<span>Market price only. Grid fees, taxes and provider costs are available for Austria.</span>`
-        : `<span>Market: ${market}</span>` +
-          `<span>Grid: ${grid}</span>` +
-          `<span>Tax & fees: ${elekAbg}</span>` +
-          `<span>Provider: ${prov}</span>`;
-
-    card.classList.add('visible');
 }
 
 function applyFadeIn() {
