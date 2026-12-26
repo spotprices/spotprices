@@ -46,19 +46,46 @@ function getTariffPeriod(date) {
     return isHighTariff ? 'WHT' : 'WNT';
 }
 
-// Resolve a rate value that may be a number, seasonal object (SHT/SNT/WHT/WNT), or simple object (AP/SNAP)
-function resolveRate(rate, date) {
+// Local calendar date as YYYY-MM-DD, comparable with valid_from / valid_to / winap_valid_from
+function toDateString(d) {
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${month}-${day}`;
+}
+
+// SNAP (Sommer-Nieder-Arbeitspreis): Apr 1 - Sep 30, 10:00-16:00
+function isSNAPTime(d) {
+    const month = d.getMonth() + 1;
+    const hour = d.getHours();
+    return month >= 4 && month <= 9 && hour >= 10 && hour < 16;
+}
+
+// WiNAP (Winter-Nieder-Arbeitspreis): nights of Oct 1 - Mar 30, 23:00-05:00 of the following day
+function isWiNAPTime(d, winapValidFrom) {
+    if (winapValidFrom && toDateString(d) < winapValidFrom) return false;
+    const month = d.getMonth() + 1;
+    const day = d.getDate();
+    const hour = d.getHours();
+    if (hour >= 23) {
+        // Evening part: Oct 1 - Mar 30
+        return month >= 10 || month <= 2 || (month === 3 && day <= 30);
+    }
+    if (hour < 5) {
+        // Morning part belongs to the previous night: Oct 2 - Mar 31
+        return month >= 11 || month <= 3 || (month === 10 && day >= 2);
+    }
+    return false;
+}
+
+// Resolve a rate value that may be a number, seasonal object (SHT/SNT/WHT/WNT), or simple object (AP/SNAP/WiNAP)
+function resolveRate(rate, date, winapValidFrom) {
     if (typeof rate === 'number') return rate;
     if (typeof rate !== 'object' || rate === null) return null;
-    // Simple format (2026+): AP with optional SNAP (Apr-Sep 10:00-16:00)
+    // Simple format (2026+): AP with optional SNAP, and optional WiNAP (from Oct 2027)
     if ('AP' in rate) {
-        if ('SNAP' in rate && rate.SNAP != null) {
-            const d = new Date(date);
-            const month = d.getMonth() + 1;
-            const hour = d.getHours();
-            const isSNAP = month >= 4 && month <= 9 && hour >= 10 && hour < 16;
-            return isSNAP ? rate.SNAP : rate.AP;
-        }
+        const d = new Date(date);
+        if (rate.SNAP != null && isSNAPTime(d)) return rate.SNAP;
+        if (rate.WiNAP != null && isWiNAPTime(d, winapValidFrom)) return rate.WiNAP;
         return rate.AP;
     }
     // Seasonal format (2015-2025)
@@ -66,14 +93,31 @@ function resolveRate(rate, date) {
     return rate[tariff] ?? rate.SHT;
 }
 
+// Network level lists to search, in order. From 2027 (SNE-T-V) some regions leave
+// "nicht gemessen" during the year (valid_to) and continue under "gemessen bis 10 kW" (valid_from).
+// "bis 10 kW" and "über 10 kW" share the same Arbeitspreis, so the choice doesn't affect the variable cost.
+const GRID_FEE_LEVELS = ['netzebene_7_nicht_gemessen', 'netzebene_7_gemessen_bis_10kw'];
+
+function findGridFeeEntry(amendment, region, date) {
+    const dateStr = toDateString(new Date(date));
+    for (const level of GRID_FEE_LEVELS) {
+        const entry = (amendment[level] || []).find(e =>
+            e.region === region &&
+            (!e.valid_from || dateStr >= e.valid_from) &&
+            (!e.valid_to || dateStr <= e.valid_to));
+        if (entry) return entry;
+    }
+    return null;
+}
+
 function getGridFee(region, date) {
     if (!gridFeesData) return null;
     const key = getAmendmentKey(date);
     if (!key) return null;
     const amendment = gridFeesData.amendments[key];
-    if (!amendment || !amendment.netzebene_7_nicht_gemessen) return null;
+    if (!amendment) return null;
 
-    const entry = amendment.netzebene_7_nicht_gemessen.find(e => e.region === region);
+    const entry = findGridFeeEntry(amendment, region, date);
     if (!entry) return null;
 
     const arbeitspreis = entry.netznutzungsentgelt.arbeitspreis_cent_per_kwh;
@@ -82,9 +126,10 @@ function getGridFee(region, date) {
     // arbeitspreis/netzverlust can be:
     // - a flat number
     // - seasonal format (2015-2025): { SHT, SNT, WHT, WNT }
-    // - simple format (2026+): { AP, SNAP } where SNAP = summer off-peak (Apr-Sep 10:00-16:00)
-    const arb = resolveRate(arbeitspreis, date);
-    const net = resolveRate(netzverlust, date);
+    // - simple format (2026+): { AP, SNAP, WiNAP } with SNAP = Apr-Sep 10:00-16:00
+    //   and WiNAP = Oct-Mar nights 23:00-05:00 (from amendment.winap_valid_from)
+    const arb = resolveRate(arbeitspreis, date, amendment.winap_valid_from);
+    const net = resolveRate(netzverlust, date, amendment.winap_valid_from);
 
     // Variable cost only (arbeitspreis + netzverlustentgelt), excluding fixed leistungspreis
     return arb + net;
